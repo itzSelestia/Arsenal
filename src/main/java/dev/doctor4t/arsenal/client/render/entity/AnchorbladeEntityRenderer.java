@@ -2,112 +2,114 @@ package dev.doctor4t.arsenal.client.render.entity;
 
 import dev.doctor4t.arsenal.entity.AnchorbladeEntity;
 import dev.doctor4t.arsenal.index.ArsenalCosmetics;
-import dev.doctor4t.arsenal.index.ArsenalEnchantments;
 import dev.doctor4t.arsenal.item.AnchorbladeItem;
 import dev.doctor4t.arsenal.util.AnchorOwner;
-import net.minecraft.client.render.*;
+import net.minecraft.client.item.ItemModelManager;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.render.entity.state.ProjectileEntityRenderState;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
-public class AnchorbladeEntityRenderer extends EntityRenderer<AnchorbladeEntity> {
-    private final ItemRenderer itemRenderer;
-    private final BakedModelManager bakedModelManager;
+public class AnchorbladeEntityRenderer extends EntityRenderer<AnchorbladeEntity, AnchorbladeEntityRenderer.State> {
+    private final ItemModelManager itemModelManager;
 
-    public AnchorbladeEntityRenderer(EntityRendererFactory.Context ctx) {
-        super(ctx);
-        this.itemRenderer = ctx.getItemRenderer();
-        this.bakedModelManager = ctx.getModelManager();
+    public AnchorbladeEntityRenderer(EntityRendererFactory.Context context) {
+        super(context);
+        this.itemModelManager = context.getItemModelManager();
     }
 
     @Override
-    public void render(AnchorbladeEntity anchorbladeEntity, float yaw, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
-        float yawAngle = MathHelper.lerp(tickDelta, anchorbladeEntity.prevYaw, anchorbladeEntity.getYaw());
-        float pitchAngle = MathHelper.lerp(tickDelta, anchorbladeEntity.prevPitch, anchorbladeEntity.getPitch());
-
+    public void render(State state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraState) {
         matrices.push();
-        matrices.translate(0, .6, 0);
-
-        float scale = 1.6f;
-        matrices.scale(scale, scale, scale);
-
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yawAngle + 90));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-pitchAngle + 45));
-
-        BakedModel model = this.bakedModelManager.getModel(AnchorbladeItem.Skin.DEFAULT.anchorbladeEntityModel);
-        RenderLayer chainLayer = RenderLayer.getEntitySmoothCutout(AnchorbladeItem.Skin.DEFAULT.chainTexture);
-        ItemStack stack = anchorbladeEntity.getStack();
-        AnchorbladeItem.Skin skin = AnchorbladeItem.Skin.fromString(ArsenalCosmetics.getSkin(stack));
-        if (skin != null) {
-            model = this.bakedModelManager.getModel(skin.anchorbladeEntityModel);
-            chainLayer = RenderLayer.getEntitySmoothCutout(skin.chainTexture);
-        }
-        this.itemRenderer.renderItem(stack, ModelTransformationMode.FIXED, false, matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV, model);
-
+        matrices.translate(0.0, 0.6, 0.0);
+        matrices.scale(1.6F, 1.6F, 1.6F);
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(state.yaw + 90.0F));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-state.pitch + 45.0F));
+        state.itemRenderState.render(matrices, queue, state.light, OverlayTexture.DEFAULT_UV, state.outlineColor);
         matrices.pop();
 
-        if (anchorbladeEntity.getOwner() instanceof LivingEntity livingOwner) {
-            matrices.push();
-            Vec3d pos = anchorbladeEntity.getLerpedPos(tickDelta);
-            Vec3d ringPos = new Vec3d((skin == AnchorbladeItem.Skin.AMBESSA ? 0f : 1f), 0, 0).rotateZ(pitchAngle * MathHelper.RADIANS_PER_DEGREE).rotateY((yawAngle + 90) * MathHelper.RADIANS_PER_DEGREE).add(0, anchorbladeEntity.getHeight() / 2f, 0);
-            Vec3d leashPos = livingOwner.getLeashPos(tickDelta);
-
-            // TODO: Offset off hand chain but I can't figure it out rn
-//            if (livingOwner instanceof AnchorOwner anchorOwner) {
-//                boolean reeling = EnchantmentHelper.getLevel(ArsenalEnchantments.REELING, stack) > 0;
-//                Hand hand = Hand.OFF_HAND;
-//                if (anchorOwner.arsenal$isAnchorActive(hand, reeling) && anchorOwner.arsenal$getAnchor(hand, reeling).equals(anchorbladeEntity)) {
-//                    leashPos = leashPos.offset(Direction.EAST, 1f);
-//                }
-//            }
-
-            Vec3d ownerPos = leashPos.subtract(pos);
-
-            float length = (float) ringPos.distanceTo(ownerPos);
-            MatrixStack.Entry matrixEntry = matrices.peek();
-            Matrix4f modelMatrix = matrixEntry.getPositionMatrix();
-            Matrix3f normal = matrixEntry.getNormalMatrix();
-            float minU = 0;
-            float maxU = 1;
-            float minV = 0;
-            float maxV = length / 8f;
-            VertexConsumer vertexConsumer = vertexConsumers.getBuffer(chainLayer);
-            Vec3d offset = ownerPos.subtract(ringPos).normalize().multiply(0.25, 0, 0.25).rotateY((float) (Math.PI / 2));
-
-            Vec3d vert1 = ringPos.add(offset);
-            Vec3d vert2 = ownerPos.add(offset);
-            Vec3d vert3 = ownerPos.subtract(offset);
-            Vec3d vert4 = ringPos.subtract(offset);
-            int chainLight = LightmapTextureManager.pack(this.getBlockLight(anchorbladeEntity, livingOwner.getBlockPos()), this.getSkyLight(anchorbladeEntity, livingOwner.getBlockPos()));
-            this.vertex(vert1, vertexConsumer, minU, minV, modelMatrix, normal, light);
-            this.vertex(vert2, vertexConsumer, minU, maxV, modelMatrix, normal, chainLight);
-            this.vertex(vert3, vertexConsumer, maxU, maxV, modelMatrix, normal, chainLight);
-            this.vertex(vert4, vertexConsumer, maxU, minV, modelMatrix, normal, light);
-            matrices.pop();
+        if (state.ownerOffset != null) {
+            Vec3d ring = state.ringOffset;
+            Vec3d owner = state.ownerOffset;
+            float length = (float) ring.distanceTo(owner);
+            Vec3d side = owner.subtract(ring).normalize().multiply(0.25, 0.0, 0.25)
+                    .rotateY(MathHelper.HALF_PI);
+            Vec3d first = ring.add(side);
+            Vec3d second = owner.add(side);
+            Vec3d third = owner.subtract(side);
+            Vec3d fourth = ring.subtract(side);
+            queue.submitCustom(matrices, RenderLayers.entitySmoothCutout(state.chainTexture), (entry, vertices) -> {
+                vertex(vertices, entry, first, 0.0F, 0.0F, state.light);
+                vertex(vertices, entry, second, 0.0F, length / 8.0F, state.light);
+                vertex(vertices, entry, third, 1.0F, length / 8.0F, state.light);
+                vertex(vertices, entry, fourth, 1.0F, 0.0F, state.light);
+            });
         }
+        super.render(state, matrices, queue, cameraState);
     }
 
-    private void vertex(Vec3d vec, VertexConsumer vertexConsumer, float u, float v, Matrix4f modelMatrix, Matrix3f normal, int light) {
-        vertexConsumer.vertex(modelMatrix, (float) vec.x, (float) vec.y, (float) vec.z).color(255, 255, 255, 255).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
+    private static void vertex(net.minecraft.client.render.VertexConsumer vertices, MatrixStack.Entry entry,
+                               Vec3d position, float u, float v, int light) {
+        vertices.vertex(entry, (float) position.x, (float) position.y, (float) position.z)
+                .color(255, 255, 255, 255)
+                .texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV)
+                .light(light)
+                .normal(entry, 0.0F, 1.0F, 0.0F);
     }
 
     @Override
-    public Identifier getTexture(AnchorbladeEntity entity) {
-        return null;
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void updateRenderState(AnchorbladeEntity entity, State state, float tickDelta) {
+        super.updateRenderState(entity, state, tickDelta);
+        state.yaw = entity.getLerpedYaw(tickDelta);
+        state.pitch = entity.getLerpedPitch(tickDelta);
+        this.itemModelManager.updateForNonLivingEntity(
+                state.itemRenderState, entity.getStack(), ItemDisplayContext.FIXED, entity);
+
+        AnchorbladeItem.Skin skin = AnchorbladeItem.Skin.fromString(ArsenalCosmetics.getSkin(entity.getStack()));
+        if (skin == null) {
+            skin = AnchorbladeItem.Skin.DEFAULT;
+        }
+        state.chainTexture = skin.chainTexture;
+        state.ringOffset = new Vec3d(skin == AnchorbladeItem.Skin.AMBESSA ? 0.0 : 1.0, 0.0, 0.0)
+                .rotateZ(state.pitch * MathHelper.RADIANS_PER_DEGREE)
+                .rotateY((state.yaw + 90.0F) * MathHelper.RADIANS_PER_DEGREE)
+                .add(0.0, entity.getHeight() / 2.0F, 0.0);
+        if (entity.getOwner() instanceof LivingEntity owner) {
+            Vec3d ownerPosition = owner.getLeashPos(tickDelta);
+            if (owner instanceof AnchorOwner anchorOwner
+                    && anchorOwner.arsenal$isAnchorActive(Hand.OFF_HAND, entity.hasReeling())
+                    && anchorOwner.arsenal$getAnchor(Hand.OFF_HAND, entity.hasReeling()) == entity) {
+                Vec3d left = Vec3d.fromPolar(0.0F, owner.getLerpedYaw(tickDelta) - 90.0F).multiply(0.4);
+                ownerPosition = ownerPosition.add(left);
+            }
+            state.ownerOffset = ownerPosition.subtract(entity.getLerpedPos(tickDelta));
+        } else {
+            state.ownerOffset = null;
+        }
+    }
+
+    public static class State extends ProjectileEntityRenderState {
+        final ItemRenderState itemRenderState = new ItemRenderState();
+        Identifier chainTexture = AnchorbladeItem.Skin.DEFAULT.chainTexture;
+        Vec3d ringOffset = Vec3d.ZERO;
+        Vec3d ownerOffset;
     }
 }

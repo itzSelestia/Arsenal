@@ -2,12 +2,13 @@ package dev.doctor4t.arsenal.item;
 
 import dev.doctor4t.arsenal.entity.WeaponRackEntity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.decoration.AbstractDecorationEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -33,20 +34,20 @@ public class WeaponRackItem extends Item {
             AbstractDecorationEntity abstractDecorationEntity;
             abstractDecorationEntity = new WeaponRackEntity(world, blockPos2, direction);
 
-            NbtCompound nbtCompound = itemStack.getNbt();
-            if (nbtCompound != null) {
-                EntityType.loadFromEntityNbt(world, playerEntity, abstractDecorationEntity, nbtCompound);
+            TypedEntityData<EntityType<?>> entityData = itemStack.get(DataComponentTypes.ENTITY_DATA);
+            if (entityData != null) {
+                entityData.applyToEntity(abstractDecorationEntity);
             }
 
             if (abstractDecorationEntity.canStayAttached()) {
-                if (!world.isClient) {
+                if (!world.isClient()) {
                     abstractDecorationEntity.onPlace();
-                    world.emitGameEvent(playerEntity, GameEvent.ENTITY_PLACE, abstractDecorationEntity.getPos());
+                    world.emitGameEvent(playerEntity, GameEvent.ENTITY_PLACE, abstractDecorationEntity.getEntityPos());
                     world.spawnEntity(abstractDecorationEntity);
                 }
 
                 itemStack.decrement(1);
-                return ActionResult.success(world.isClient);
+                return world.isClient() ? ActionResult.SUCCESS : ActionResult.SUCCESS_SERVER;
             } else {
                 return ActionResult.CONSUME;
             }
@@ -54,6 +55,6 @@ public class WeaponRackItem extends Item {
     }
 
     protected boolean canPlaceOn(PlayerEntity player, Direction side, ItemStack stack, BlockPos pos) {
-        return !player.getWorld().isOutOfHeightLimit(pos) && player.canPlaceOn(pos, side, stack);
+        return !player.getEntityWorld().isOutOfHeightLimit(pos) && player.canPlaceOn(pos, side, stack);
     }
 }

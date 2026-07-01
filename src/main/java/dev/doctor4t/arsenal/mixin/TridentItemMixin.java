@@ -10,17 +10,19 @@ import dev.doctor4t.arsenal.util.WeaponSlotHolder;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.TridentItem;
-import net.minecraft.world.World;
+import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(TridentItem.class)
 public class TridentItemMixin {
-    @WrapOperation(method = "onStoppedUsing", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"))
-    private boolean arsenal$spawnEntity(World world, Entity entity, Operation<Boolean> operation, @Local(ordinal = 0) ItemStack stack, @Local(ordinal = 0) LivingEntity user) {
+    @WrapOperation(method = "onStoppedUsing", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/projectile/ProjectileEntity;spawnWithVelocity(Lnet/minecraft/entity/projectile/ProjectileEntity$ProjectileCreator;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/LivingEntity;FFF)Lnet/minecraft/entity/projectile/ProjectileEntity;"))
+    private ProjectileEntity arsenal$spawnEntity(ProjectileEntity.ProjectileCreator creator, ServerWorld world, ItemStack projectileStack, LivingEntity user, float roll, float speed, float divergence, Operation<ProjectileEntity> operation, @Local(argsOnly = true, ordinal = 0) ItemStack stack) {
+        ProjectileEntity entity = operation.call(creator, world, projectileStack, user, roll, speed, divergence);
         if (user instanceof PlayerEntity player) {
             BackWeaponComponent backWeaponComponent = ArsenalComponents.BACK_WEAPON_COMPONENT.get(player);
             if (backWeaponComponent.getBackWeapon().isOf(Items.TRIDENT)) { // clear trident
@@ -36,6 +38,6 @@ public class TridentItemMixin {
                 }
             }
         }
-        return operation.call(world, entity);
+        return entity;
     }
 }

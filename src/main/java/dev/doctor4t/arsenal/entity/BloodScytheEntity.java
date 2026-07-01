@@ -11,6 +11,7 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.world.World;
 
@@ -28,12 +29,17 @@ public class BloodScytheEntity extends PersistentProjectileEntity {
     }
 
     public BloodScytheEntity(World world, LivingEntity owner) {
-        super(ArsenalEntities.BLOOD_SCYTHE, owner, world);
+        super(ArsenalEntities.BLOOD_SCYTHE, owner, world, new ItemStack(dev.doctor4t.arsenal.index.ArsenalItems.SCYTHE), owner.getMainHandStack());
     }
 
     @Override
     protected ItemStack asItemStack() {
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    protected ItemStack getDefaultItemStack() {
+        return new ItemStack(dev.doctor4t.arsenal.index.ArsenalItems.SCYTHE);
     }
 
     public void addEffect(StatusEffectInstance effect) {
@@ -44,13 +50,13 @@ public class BloodScytheEntity extends PersistentProjectileEntity {
     public void tick() {
         super.tick();
 
-        for (float x = -3; x <= 3; x += 0.1f) {
-            this.getWorld().addParticle(ArsenalParticles.BLOOD_BUBBLE, this.getX() + x * Math.cos(this.getYaw()), this.getY(), this.getZ() + x * Math.sin(this.getYaw()), this.getVelocity().getX(), this.getVelocity().getY(), this.getVelocity().getZ());
+        if (this.getEntityWorld().isClient()) for (float x = -3; x <= 3; x += 0.1f) {
+            this.getEntityWorld().addParticleClient(ArsenalParticles.BLOOD_BUBBLE, this.getX() + x * Math.cos(this.getYaw()), this.getY(), this.getZ() + x * Math.sin(this.getYaw()), this.getVelocity().getX(), this.getVelocity().getY(), this.getVelocity().getZ());
         }
 
-        if (this.inGround || this.age > 20) {
-            for (int i = 0; i < 50; i++) {
-                this.getWorld().addParticle(ArsenalParticles.BLOOD_BUBBLE_SPLATTER, this.getX() + (this.random.nextGaussian() * 2) * Math.cos(this.getYaw()), this.getY(), this.getZ() + (this.random.nextGaussian() * 2) * Math.sin(this.getYaw()), this.random.nextGaussian() / 10, this.random.nextFloat() / 2, this.random.nextGaussian() / 10);
+        if (this.isInGround() || this.age > 20) {
+            if (this.getEntityWorld().isClient()) for (int i = 0; i < 50; i++) {
+                this.getEntityWorld().addParticleClient(ArsenalParticles.BLOOD_BUBBLE_SPLATTER, this.getX() + (this.random.nextGaussian() * 2) * Math.cos(this.getYaw()), this.getY(), this.getZ() + (this.random.nextGaussian() * 2) * Math.sin(this.getYaw()), this.random.nextGaussian() / 10, this.random.nextFloat() / 2, this.random.nextGaussian() / 10);
             }
             this.ticksUntilRemove--;
         }
@@ -59,10 +65,10 @@ public class BloodScytheEntity extends PersistentProjectileEntity {
             this.discard();
         }
 
-        if (!this.getWorld().isClient) {
-            for (LivingEntity livingEntity : this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox(), livingEntity -> this.getOwner() != livingEntity)) {
+        if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
+            for (LivingEntity livingEntity : serverWorld.getEntitiesByClass(LivingEntity.class, this.getBoundingBox(), livingEntity -> this.getOwner() != livingEntity)) {
                 if (!hitEntities.contains(livingEntity)) {
-                    livingEntity.damage(this.getWorld().getDamageSources().create(ArsenalDamageTypes.BLOOD_SCYTHE, this, this.getOwner()), 12.0f);
+                    livingEntity.damage(serverWorld, serverWorld.getDamageSources().create(ArsenalDamageTypes.BLOOD_SCYTHE, this, this.getOwner()), 12.0f);
                     for (StatusEffectInstance effect : this.effects) {
                         livingEntity.addStatusEffect(effect);
                     }

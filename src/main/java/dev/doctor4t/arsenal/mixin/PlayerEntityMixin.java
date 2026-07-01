@@ -1,6 +1,7 @@
 package dev.doctor4t.arsenal.mixin;
 
 import dev.doctor4t.arsenal.entity.AnchorbladeEntity;
+import dev.doctor4t.arsenal.cca.BackWeaponComponent;
 import dev.doctor4t.arsenal.index.ArsenalStatusEffects;
 import dev.doctor4t.arsenal.item.AnchorbladeItem;
 import dev.doctor4t.arsenal.item.ScytheItem;
@@ -16,6 +17,7 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
@@ -47,14 +49,16 @@ public abstract class PlayerEntityMixin extends LivingEntity implements AnchorOw
     public abstract float getAttackCooldownProgress(float baseTime);
 
     @Shadow
-    public abstract void disableShield(boolean sprinting);
+    private boolean isCriticalHit(Entity entity) {
+        throw new AssertionError();
+    }
 
     @Inject(method = "initDataTracker", at = @At("TAIL"))
-    private void arsenal$initDataTracker(CallbackInfo ci) {
-        this.dataTracker.startTracking(BASIC_ANCHOR_MAIN, -1);
-        this.dataTracker.startTracking(REELING_ANCHOR_MAIN, -1);
-        this.dataTracker.startTracking(BASIC_ANCHOR_OFF, -1);
-        this.dataTracker.startTracking(REELING_ANCHOR_OFF, -1);
+    private void arsenal$initDataTracker(DataTracker.Builder builder, CallbackInfo ci) {
+        builder.add(BASIC_ANCHOR_MAIN, -1);
+        builder.add(REELING_ANCHOR_MAIN, -1);
+        builder.add(BASIC_ANCHOR_OFF, -1);
+        builder.add(REELING_ANCHOR_OFF, -1);
     }
 
     @Inject(method = "getBlockBreakingSpeed", at = @At("RETURN"), cancellable = true)
@@ -64,23 +68,28 @@ public abstract class PlayerEntityMixin extends LivingEntity implements AnchorOw
         }
     }
 
-    @Inject(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;addCritParticles(Lnet/minecraft/entity/Entity;)V"))
-    private void arsenal$scytheReelTargetOnCrit(Entity target, CallbackInfo ci) {
-        if (this.getStackInHand(Hand.MAIN_HAND).getItem() instanceof ScytheItem) {
-            float strength = 1f;
-            if (target instanceof LivingEntity livingEntity) {
-                strength = (float) (.25f * (1.0 - livingEntity.getAttributeValue(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE)));
-                livingEntity.addStatusEffect(new StatusEffectInstance(ArsenalStatusEffects.STUN, 10, 0, false, false, false));
+    @Inject(method = "getBlockBreakingSpeed", at = @At("HEAD"), cancellable = true)
+    private void arsenal$backWeaponBreakingSpeed(BlockState block, CallbackInfoReturnable<Float> cir) {
+        PlayerEntity player = (PlayerEntity) (Object) this;
+        if (BackWeaponComponent.isHoldingBackWeapon(player)) {
+            if (!BackWeaponComponent.getBackWeapon(player).isEmpty()) {
+                cir.setReturnValue(BackWeaponComponent.getBackWeapon(player).getMiningSpeedMultiplier(block));
+            } else {
+                BackWeaponComponent.setHoldingBackWeapon(player, false);
             }
-            target.setVelocity(this.getPos().subtract(target.getPos()).multiply(strength));
-            target.velocityModified = true;
         }
     }
 
-    @Inject(method = "takeShieldHit", at = @At("HEAD"))
-    protected void arsenal$scytheDisableShield(LivingEntity attacker, CallbackInfo ci) {
-        if (attacker.getMainHandStack().getItem() instanceof ScytheItem) {
-            this.disableShield(true);
+    @Inject(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;addAttackParticlesAndSounds(Lnet/minecraft/entity/Entity;ZZZZF)V"))
+    private void arsenal$scytheReelTargetOnCrit(Entity target, CallbackInfo ci) {
+        if (this.getStackInHand(Hand.MAIN_HAND).getItem() instanceof ScytheItem && this.isCriticalHit(target)) {
+            float strength = 1f;
+            if (target instanceof LivingEntity livingEntity) {
+                strength = (float) (.25f * (1.0 - livingEntity.getAttributeValue(EntityAttributes.KNOCKBACK_RESISTANCE)));
+                livingEntity.addStatusEffect(new StatusEffectInstance(ArsenalStatusEffects.STUN, 10, 0, false, false, false));
+            }
+            target.setVelocity(this.getEntityPos().subtract(target.getEntityPos()).multiply(strength));
+            target.velocityDirty = true;
         }
     }
 
@@ -97,9 +106,9 @@ public abstract class PlayerEntityMixin extends LivingEntity implements AnchorOw
     @Override
     public AnchorbladeEntity arsenal$getAnchor(Hand hand, boolean reeling) {
         if (hand == Hand.MAIN_HAND) {
-            return this.getWorld().getEntityById(reeling ? this.dataTracker.get(REELING_ANCHOR_MAIN) : this.dataTracker.get(BASIC_ANCHOR_MAIN)) instanceof AnchorbladeEntity anchor ? anchor : null;
+            return this.getEntityWorld().getEntityById(reeling ? this.dataTracker.get(REELING_ANCHOR_MAIN) : this.dataTracker.get(BASIC_ANCHOR_MAIN)) instanceof AnchorbladeEntity anchor ? anchor : null;
         } else {
-            return this.getWorld().getEntityById(reeling ? this.dataTracker.get(REELING_ANCHOR_OFF) : this.dataTracker.get(BASIC_ANCHOR_OFF)) instanceof AnchorbladeEntity anchor ? anchor : null;
+            return this.getEntityWorld().getEntityById(reeling ? this.dataTracker.get(REELING_ANCHOR_OFF) : this.dataTracker.get(BASIC_ANCHOR_OFF)) instanceof AnchorbladeEntity anchor ? anchor : null;
         }
     }
 

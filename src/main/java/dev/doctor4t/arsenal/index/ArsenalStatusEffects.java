@@ -5,22 +5,12 @@ import dev.doctor4t.arsenal.effect.StunStatusEffect;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
+import net.minecraft.registry.entry.RegistryEntry;
 
 public interface ArsenalStatusEffects {
-    Map<StatusEffect, Identifier> EFFECTS = new LinkedHashMap<>();
-
-    StatusEffect STUN = create("stun", new StunStatusEffect());
+    RegistryEntry.Reference<StatusEffect> STUN = Registry.registerReference(
+            Registries.STATUS_EFFECT, Arsenal.id("stun"), new StunStatusEffect());
 
     static void initialize() {
-        EFFECTS.keySet().forEach(effect -> Registry.register(Registries.STATUS_EFFECT, EFFECTS.get(effect), effect));
-    }
-
-    private static <T extends StatusEffect> T create(String name, T effect) {
-        EFFECTS.put(effect, Arsenal.id(name));
-        return effect;
     }
 }

@@ -50,7 +50,7 @@ public class WeaponRackEntity extends ItemFrameEntity {
 
     @Override
     public boolean canStayAttached() {
-        return this.getWorld().getOtherEntities(this, this.getBoundingBox(), PREDICATE).isEmpty();
+        return super.canStayAttached();
     }
 
     protected ItemStack getAsItemStack() {
@@ -58,7 +58,10 @@ public class WeaponRackEntity extends ItemFrameEntity {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource damageSource) {
-        return damageSource.getSource() instanceof PlayerEntity player && this.getHeldItemStack().isEmpty() && !player.isSneaking();
+    public boolean damage(net.minecraft.server.world.ServerWorld world, DamageSource damageSource, float amount) {
+        if (damageSource.getSource() instanceof PlayerEntity player && this.getHeldItemStack().isEmpty() && !player.isSneaking()) {
+            return false;
+        }
+        return super.damage(world, damageSource, amount);
     }
 }

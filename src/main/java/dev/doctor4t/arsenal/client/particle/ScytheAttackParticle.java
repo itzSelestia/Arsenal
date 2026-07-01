@@ -1,54 +1,36 @@
 package dev.doctor4t.arsenal.client.particle;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleFactory;
+import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.DefaultParticleType;
+import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.math.random.Random;
 
-@Environment(EnvType.CLIENT)
-public class ScytheAttackParticle extends SpriteBillboardParticle {
-    private final SpriteProvider spriteWithAge;
+public class ScytheAttackParticle extends BillboardParticle {
+    private final SpriteProvider sprites;
 
-    private ScytheAttackParticle(ClientWorld world, double x, double y, double z, double scale, SpriteProvider spriteWithAge) {
-        super(world, x, y, z, 0.0D, 0.0D, 0.0D);
-        this.spriteWithAge = spriteWithAge;
+    private ScytheAttackParticle(ClientWorld world, double x, double y, double z, double size, SpriteProvider sprites) {
+        super(world, x, y, z, sprites.getFirst());
+        this.sprites = sprites;
         this.maxAge = 4;
-        float f = this.random.nextFloat() * 0.6F + 0.4F;
-        this.red = f;
-        this.green = f;
-        this.blue = f;
-        this.scale = 1.0F - (float) scale * 0.5F;
-        this.setSpriteForAge(spriteWithAge);
+        float color = this.random.nextFloat() * 0.6f + 0.4f;
+        this.setColor(color, color, color);
+        this.scale = 1.0f - (float) size * 0.5f;
+        this.updateSprite(sprites);
     }
 
-    @Override
-    protected int getBrightness(float tint) {
-        return 15728880;
+    @Override protected int getBrightness(float tint) { return 15728880; }
+    @Override protected RenderType getRenderType() { return RenderType.PARTICLE_ATLAS_OPAQUE; }
+    @Override public void tick() {
+        this.lastX = this.x; this.lastY = this.y; this.lastZ = this.z;
+        if (this.age++ >= this.maxAge) this.markDead(); else this.updateSprite(this.sprites);
     }
 
-    @Override
-    public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
-        if (this.age++ >= this.maxAge) {
-            this.markDead();
-        } else {
-            this.setSpriteForAge(this.spriteWithAge);
-        }
-    }
-
-    @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_LIT;
-    }
-
-    @Environment(EnvType.CLIENT)
-    public record Factory(SpriteProvider spriteSet) implements ParticleFactory<DefaultParticleType> {
-        @Override
-        public Particle createParticle(DefaultParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return new ScytheAttackParticle(world, x, y, z, velocityX, this.spriteSet);
+    public record Factory(SpriteProvider sprites) implements ParticleFactory<SimpleParticleType> {
+        @Override public Particle createParticle(SimpleParticleType type, ClientWorld world, double x, double y, double z, double vx, double vy, double vz, Random random) {
+            return new ScytheAttackParticle(world, x, y, z, vx, sprites);
         }
     }
 }

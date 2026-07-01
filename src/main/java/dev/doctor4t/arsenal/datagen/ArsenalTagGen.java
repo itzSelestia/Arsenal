@@ -22,14 +22,14 @@ public class ArsenalTagGen {
 
         @Override
         protected void configure(RegistryWrapper.WrapperLookup arg) {
-            this.getOrCreateTagBuilder(DamageTypeTags.IS_PROJECTILE)
+            this.builder(DamageTypeTags.IS_PROJECTILE)
                     .addOptional(ArsenalDamageTypes.ANCHOR)
                     .addOptional(ArsenalDamageTypes.BLOOD_SCYTHE);
 
-            this.getOrCreateTagBuilder(DamageTypeTags.BYPASSES_ENCHANTMENTS)
+            this.builder(DamageTypeTags.BYPASSES_ENCHANTMENTS)
                     .addOptional(ArsenalDamageTypes.SPEWING);
 
-            this.getOrCreateTagBuilder(DamageTypeTags.BYPASSES_ARMOR)
+            this.builder(DamageTypeTags.BYPASSES_ARMOR)
                     .addOptional(ArsenalDamageTypes.SPEWING);
 
         }
@@ -41,30 +41,34 @@ public class ArsenalTagGen {
         }
 
         @Override
-        protected void configure(RegistryWrapper.WrapperLookup arg) { // TODO: Replace some of these with conventional tags
-            this.getOrCreateTagBuilder(ArsenalTags.DISPLAYABLE)
-                    .addOptionalTag(ItemTags.TOOLS)
+        protected void configure(RegistryWrapper.WrapperLookup arg) {
+            this.valueLookupBuilder(ArsenalTags.DISPLAYABLE)
+                    .addOptionalTag(ItemTags.SWORDS)
+                    .addOptionalTag(ItemTags.AXES)
+                    .addOptionalTag(ItemTags.PICKAXES)
+                    .addOptionalTag(ItemTags.SHOVELS)
+                    .addOptionalTag(ItemTags.HOES)
                     .addTag(ArsenalTags.BIG_WEAPONS)
                     .addTag(ArsenalTags.SHIELDS)
                     .addTag(ArsenalTags.RANGED_WEAPONS)
                     .addTag(ArsenalTags.TRIDENTS)
             ;
 
-            this.getOrCreateTagBuilder(ArsenalTags.BIG_WEAPONS)
+            this.valueLookupBuilder(ArsenalTags.BIG_WEAPONS)
                     .add(ArsenalItems.SCYTHE)
                     .add(ArsenalItems.ANCHORBLADE)
                     .addTag(ArsenalTags.TRIDENTS)
             ;
 
-            this.getOrCreateTagBuilder(ArsenalTags.TRIDENTS)
+            this.valueLookupBuilder(ArsenalTags.TRIDENTS)
                     .add(Items.TRIDENT)
             ;
 
-            this.getOrCreateTagBuilder(ArsenalTags.SHIELDS)
+            this.valueLookupBuilder(ArsenalTags.SHIELDS)
                     .add(Items.SHIELD)
             ;
 
-            this.getOrCreateTagBuilder(ArsenalTags.RANGED_WEAPONS)
+            this.valueLookupBuilder(ArsenalTags.RANGED_WEAPONS)
                     .add(Items.BOW)
                     .add(Items.CROSSBOW)
             ;

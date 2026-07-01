@@ -24,8 +24,8 @@ public interface ArsenalSounds {
     }
 
     private static SoundEvent createSoundEvent(String path) {
-        SoundEvent soundEvent = SoundEvent.of(new Identifier(Arsenal.MOD_ID, path));
-        SOUND_EVENTS.put(soundEvent, new Identifier(Arsenal.MOD_ID, path));
+        SoundEvent soundEvent = SoundEvent.of(Arsenal.id(path));
+        SOUND_EVENTS.put(soundEvent, Arsenal.id(path));
         return soundEvent;
     }
 }

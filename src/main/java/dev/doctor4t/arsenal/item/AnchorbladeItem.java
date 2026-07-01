@@ -10,19 +10,19 @@ import dev.doctor4t.arsenal.index.ArsenalItems;
 import dev.doctor4t.arsenal.index.ArsenalSounds;
 import dev.doctor4t.arsenal.util.AnchorOwner;
 import dev.doctor4t.arsenal.util.SweepParticleUtil;
-import dev.doctor4t.ratatouille.item.CustomHitParticleItem;
-import dev.doctor4t.ratatouille.item.CustomHitSoundItem;
-import dev.doctor4t.ratatouille.util.TextUtils;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.PickaxeItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.item.ToolMaterial;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
@@ -36,21 +36,23 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
+import java.util.function.Consumer;
 import java.util.Locale;
 import java.util.Random;
 
-public class AnchorbladeItem extends PickaxeItem implements CustomHitParticleItem, CustomHitSoundItem, ArsenalWeaponItem {
+// TODO 1.21.11: restore Ratatouille hit hooks when a compatible API exists.
+public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
     public AnchorbladeItem(ToolMaterial material, int attackDamage, float attackSpeed, Settings settings) {
-        super(material, attackDamage, attackSpeed, settings);
+        super(settings.pickaxe(material, attackDamage, attackSpeed));
     }
 
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
         BlockState blockStateClicked = context.getWorld().getBlockState(context.getBlockPos());
         PlayerEntity user = context.getPlayer();
-        if (user != null && user.isSneaking() && (blockStateClicked.isIn(BlockTags.ANVIL) || blockStateClicked.isOf(Blocks.SMITHING_TABLE)) && context.getWorld().isClient) {
+        if (user != null && user.isSneaking() && (blockStateClicked.isIn(BlockTags.ANVIL) || blockStateClicked.isOf(Blocks.SMITHING_TABLE)) && context.getWorld().isClient()) {
             if (ArsenalCosmetics.isSupporter(user.getUuid())) {
                 WeaponOwnerComponent weaponOwnerComponent = ArsenalComponents.WEAPON_OWNER_COMPONENT.get(user.getStackInHand(context.getHand()));
                 Skin currentSkin = Skin.fromString(ArsenalCosmetics.getSkin(context.getStack()));
@@ -64,9 +66,9 @@ public class AnchorbladeItem extends PickaxeItem implements CustomHitParticleIte
 
                 return ActionResult.SUCCESS;
             } else {
-                if (context.getWorld().isClient) {
-                    user.sendMessage(Text.translatable("tooltip.supporter_only").styled(style -> style.withColor(0xCC0000)));
-                    context.getPlayer().playSound(SoundEvents.ITEM_SHIELD_BREAK, 0.5f, 1.0f);
+                if (context.getWorld().isClient()) {
+                    user.sendMessage(Text.translatable("tooltip.supporter_only").styled(style -> style.withColor(0xCC0000)), false);
+                    context.getPlayer().playSound(SoundEvents.ITEM_SHIELD_BREAK.value(), 0.5f, 1.0f);
                 }
                 return ActionResult.FAIL;
             }
@@ -76,18 +78,18 @@ public class AnchorbladeItem extends PickaxeItem implements CustomHitParticleIte
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+    public ActionResult use(World world, PlayerEntity user, Hand hand) {
         ItemStack stack = user.getStackInHand(hand);
         if (user instanceof AnchorOwner owner) {
-            boolean reeling = EnchantmentHelper.getLevel(ArsenalEnchantments.REELING, stack) > 0;
+            boolean reeling = ArsenalEnchantments.hasReeling(stack);
             if (owner.arsenal$isAnchorActive(hand, reeling)) {
                 owner.arsenal$getAnchor(hand, reeling).setRecalled(user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND).isOf(ArsenalItems.ANCHORBLADE));
-                return TypedActionResult.fail(stack);
+                return ActionResult.FAIL;
             }
-            int riptide = EnchantmentHelper.getRiptide(stack);
+            float riptide = EnchantmentHelper.getTridentSpinAttackStrength(stack, user);
             if (riptide <= 0 || user.isTouchingWaterOrRain()) {
-                if (!world.isClient) {
-                    stack.damage(1, user, p -> p.sendToolBreakStatus(user.getActiveHand()));
+                if (!world.isClient()) {
+                    stack.damage(1, user, hand);
                     if (riptide == 0) {
                         AnchorbladeEntity anchorbladeEntity = new AnchorbladeEntity(world, user, stack);
                         anchorbladeEntity.setVelocity(user, user.getPitch(), user.getYaw(), 0.0F, 2.5F + (float) riptide * 0.5F, 1.0F);
@@ -95,39 +97,39 @@ public class AnchorbladeItem extends PickaxeItem implements CustomHitParticleIte
                         world.spawnEntity(anchorbladeEntity);
                         world.playSoundFromEntity(null, anchorbladeEntity, ArsenalSounds.ITEM_ANCHORBLADE_THROW, SoundCategory.PLAYERS, 1.0F, 1.0F);
 
-                        return TypedActionResult.success(user.getStackInHand(hand));
+                        return ActionResult.SUCCESS;
                     }
                 }
                 user.incrementStat(Stats.USED.getOrCreateStat(this));
             }
         }
-        return TypedActionResult.success(user.getStackInHand(hand));
+        return ActionResult.SUCCESS;
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+    public void appendTooltip(ItemStack stack, TooltipContext context, TooltipDisplayComponent display, Consumer<Text> tooltip, TooltipType type) {
         Skin skin = Skin.fromString(ArsenalCosmetics.getSkin(stack));
 
         if (skin != null && skin != Skin.DEFAULT) {
-            tooltip.add(Text.literal(skin.tooltipName != null ? skin.tooltipName : TextUtils.formatValueString(skin.getName())).styled(style -> style.withColor(skin.getFirstColor())));
+            tooltip.accept(Text.literal(skin.tooltipName != null ? skin.tooltipName : skin.getName()).styled(style -> style.withColor(skin.getFirstColor())));
             if (skin.lore != null) {
-                if (Screen.hasShiftDown()) {
+                if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT)
+                        || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT)) {
                     MutableText translatable = Text.translatable(skin.lore);
                     for (String line : translatable.getString().split("\n")) {
-                        tooltip.add(Text.literal(line).styled(style -> style.withColor(Formatting.DARK_GRAY)));
+                        tooltip.accept(Text.literal(line).styled(style -> style.withColor(Formatting.DARK_GRAY)));
                     }
                 } else {
-                    tooltip.add(Text.translatable("tooltip.arsenal.hidden").styled(style -> style.withColor(Formatting.DARK_GRAY)));
+                    tooltip.accept(Text.translatable("tooltip.arsenal.hidden").styled(style -> style.withColor(Formatting.DARK_GRAY)));
                 }
             }
         }
 
-        super.appendTooltip(stack, world, tooltip, context);
+        super.appendTooltip(stack, context, display, tooltip, type);
     }
 
-    @Override
     public void spawnHitParticles(PlayerEntity player) {
-        if (player.getWorld() instanceof ServerWorld serverWorld) {
+        if (player.getEntityWorld() instanceof ServerWorld serverWorld) {
             Skin skin = Skin.DEFAULT;
             Skin toSkin = Skin.fromString(ArsenalCosmetics.getSkin(player.getMainHandStack()));
             if (toSkin != null) {
@@ -139,23 +141,23 @@ public class AnchorbladeItem extends PickaxeItem implements CustomHitParticleIte
         }
     }
 
-    @Override
     public void playHitSound(PlayerEntity player) {
         player.playSound(ArsenalSounds.ITEM_ANCHORBLADE_HIT, 1.0F, (float) (1.0F + player.getRandom().nextGaussian() / 10f));
     }
 
     @Override
-    public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return !miner.isCreative();
+    public boolean canMine(ItemStack stack, BlockState state, World world, BlockPos pos, net.minecraft.entity.LivingEntity miner) {
+        return !miner.isInCreativeMode();
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
-        super.inventoryTick(stack, world, entity, slot, selected);
+    public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, net.minecraft.entity.EquipmentSlot slot) {
+        super.inventoryTick(stack, world, entity, slot);
 
         if (entity instanceof PlayerEntity player) {
             WeaponOwnerComponent weaponOwnerComponent = ArsenalComponents.WEAPON_OWNER_COMPONENT.get(stack);
             weaponOwnerComponent.setOwner(player.getUuid());
+            ArsenalCosmetics.updateSkinModelData(stack);
         }
     }
 

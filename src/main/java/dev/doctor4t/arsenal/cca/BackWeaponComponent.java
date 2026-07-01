@@ -1,15 +1,13 @@
 package dev.doctor4t.arsenal.cca;
 
-import dev.doctor4t.arsenal.Arsenal;
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
+import dev.doctor4t.arsenal.network.ArsenalPayloads;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.PacketByteBuf;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 
 public class BackWeaponComponent implements AutoSyncedComponent {
     private final PlayerEntity player;
@@ -21,15 +19,18 @@ public class BackWeaponComponent implements AutoSyncedComponent {
     }
 
     @Override
-    public void readFromNbt(@NotNull NbtCompound tag) {
-        this.backWeapon.setStack(0, ItemStack.fromNbt(tag.getCompound("backWeapon")));
-        this.holdingBackWeapon = tag.getBoolean("holdingBackWeapon");
+    public void readData(ReadView view) {
+        this.backWeapon.setStack(0, view.read("backWeapon", ItemStack.CODEC).orElse(ItemStack.EMPTY));
+        this.holdingBackWeapon = view.getBoolean("holdingBackWeapon", false);
     }
 
     @Override
-    public void writeToNbt(@NotNull NbtCompound tag) {
-        tag.put("backWeapon", this.backWeapon.getStack(0).writeNbt(new NbtCompound()));
-        tag.putBoolean("holdingBackWeapon", this.holdingBackWeapon);
+    public void writeData(WriteView view) {
+        ItemStack stack = this.backWeapon.getStack(0);
+        if (!stack.isEmpty()) {
+            view.put("backWeapon", ItemStack.CODEC, stack);
+        }
+        view.putBoolean("holdingBackWeapon", this.holdingBackWeapon);
     }
 
     public ItemStack getBackWeapon() {
@@ -72,10 +73,8 @@ public class BackWeaponComponent implements AutoSyncedComponent {
     }
 
     public static void setHoldingBackWeapon(PlayerEntity player, boolean holdingBackWeapon) {
-        if (player.getWorld().isClient()) {
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeBoolean(holdingBackWeapon);
-            ClientPlayNetworking.send(Arsenal.SERVERBOUND_HOLD_WEAPON_PACKET, buf);
+        if (player.getEntityWorld().isClient()) {
+            ClientPlayNetworking.send(new ArsenalPayloads.HoldWeapon(holdingBackWeapon));
             return;
         }
         ArsenalComponents.BACK_WEAPON_COMPONENT.get(player).setHoldingBackWeapon(holdingBackWeapon);

@@ -1,8 +1,11 @@
 package dev.doctor4t.arsenal;
 
 import dev.doctor4t.arsenal.cca.BackWeaponComponent;
+import dev.doctor4t.arsenal.cca.ArsenalComponents;
 import dev.doctor4t.arsenal.index.*;
+import dev.doctor4t.arsenal.network.ArsenalPayloads;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
@@ -12,18 +15,13 @@ import net.minecraft.util.Identifier;
 public class Arsenal implements ModInitializer {
     public static final String MOD_ID = "arsenal";
 
-    // Packet Identifiers
-    public static final Identifier SERVERBOUND_HOLD_WEAPON_PACKET = id("hold_weapon");
-    public static final Identifier SERVERBOUND_SWAP_WEAPON_PACKET = id("swap_weapon");
-    public static final Identifier SERVERBOUND_SWAP_INVENTORY_PACKET = id("swap_inventory");
-    public static final Identifier CLIENTBOUND_SWEEP_PACKET = id("sweep");
-
     public static Identifier id(String path) {
-        return new Identifier(MOD_ID, path);
+        return Identifier.of(MOD_ID, path);
     }
 
     @Override
     public void onInitialize() {
+        ArsenalComponents.initialize();
         ArsenalEntities.initialize();
         ArsenalItems.initialize();
         ArsenalEnchantments.initialize();
@@ -31,12 +29,16 @@ public class Arsenal implements ModInitializer {
         ArsenalParticles.initialize();
         ArsenalStatusEffects.initialize();
 
-        ServerPlayNetworking.registerGlobalReceiver(SERVERBOUND_HOLD_WEAPON_PACKET, (server, player, handler, buf, responseSender) -> {
-            boolean hold = buf.readBoolean();
-            BackWeaponComponent.setHoldingBackWeapon(player, hold);
-        });
+        PayloadTypeRegistry.playC2S().register(ArsenalPayloads.HoldWeapon.ID, ArsenalPayloads.HoldWeapon.CODEC);
+        PayloadTypeRegistry.playC2S().register(ArsenalPayloads.SwapWeapon.ID, ArsenalPayloads.SwapWeapon.CODEC);
+        PayloadTypeRegistry.playC2S().register(ArsenalPayloads.SwapInventory.ID, ArsenalPayloads.SwapInventory.CODEC);
+        PayloadTypeRegistry.playS2C().register(ArsenalPayloads.Sweep.ID, ArsenalPayloads.Sweep.CODEC);
 
-        ServerPlayNetworking.registerGlobalReceiver(SERVERBOUND_SWAP_WEAPON_PACKET, (server, player, handler, buf, responseSender) -> {
+        ServerPlayNetworking.registerGlobalReceiver(ArsenalPayloads.HoldWeapon.ID, (payload, context) ->
+                BackWeaponComponent.setHoldingBackWeapon(context.player(), payload.holding()));
+
+        ServerPlayNetworking.registerGlobalReceiver(ArsenalPayloads.SwapWeapon.ID, (payload, context) -> {
+            var player = context.player();
             if (!player.isSpectator()) {
                 boolean toggled = BackWeaponComponent.isHoldingBackWeapon(player);
                 BackWeaponComponent.setHoldingBackWeapon(player, false);
@@ -50,8 +52,9 @@ public class Arsenal implements ModInitializer {
             }
         });
 
-        ServerPlayNetworking.registerGlobalReceiver(SERVERBOUND_SWAP_INVENTORY_PACKET, (server, player, handler, buf, responseSender) -> {
-            int slotId = buf.readInt();
+        ServerPlayNetworking.registerGlobalReceiver(ArsenalPayloads.SwapInventory.ID, (payload, context) -> {
+            var player = context.player();
+            int slotId = payload.slotId();
             if (!player.isSpectator()) {
                 if (!player.currentScreenHandler.isValid(slotId)) {
                     return;

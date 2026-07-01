@@ -1,145 +1,141 @@
 package dev.doctor4t.arsenal.client.render.entity;
 
-import dev.doctor4t.arsenal.Arsenal;
 import dev.doctor4t.arsenal.entity.WeaponRackEntity;
+import dev.doctor4t.arsenal.index.ArsenalItems;
 import dev.doctor4t.arsenal.index.ArsenalTags;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.ModelIdentifier;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EntityType;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
-@Environment(EnvType.CLIENT)
-public class WeaponRackEntityRenderer<T extends WeaponRackEntity> extends EntityRenderer<T> {
-    public static final ModelIdentifier MODEL = new ModelIdentifier(Arsenal.MOD_ID, "weapon_rack", "");
-    private final ItemRenderer itemRenderer;
-    private final BlockRenderManager blockRenderManager;
+import java.util.List;
+
+public class WeaponRackEntityRenderer extends EntityRenderer<WeaponRackEntity, WeaponRackEntityRenderer.State> {
+    private final ItemModelManager itemModelManager;
 
     public WeaponRackEntityRenderer(EntityRendererFactory.Context context) {
         super(context);
-        this.itemRenderer = context.getItemRenderer();
-        this.blockRenderManager = context.getBlockRenderManager();
+        this.itemModelManager = context.getItemModelManager();
     }
 
-    protected int getBlockLight(T itemFrameEntity, BlockPos blockPos) {
-        return itemFrameEntity.getType() == EntityType.GLOW_ITEM_FRAME
-                ? Math.max(5, super.getBlockLight(itemFrameEntity, blockPos))
-                : super.getBlockLight(itemFrameEntity, blockPos);
-    }
-
-    public void render(T itemFrameEntity, float f, float g, MatrixStack matrices, VertexConsumerProvider vertexConsumerProvider, int i) {
-        super.render(itemFrameEntity, f, g, matrices, vertexConsumerProvider, i);
+    @Override
+    public void render(State state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraState) {
+        super.render(state, matrices, queue, cameraState);
         matrices.push();
-        Direction direction = itemFrameEntity.getHorizontalFacing();
-        Vec3d vec3d = this.getPositionOffset(itemFrameEntity, g);
-        matrices.translate(-vec3d.getX(), -vec3d.getY(), -vec3d.getZ());
-        double d = 0.46875;
-        matrices.translate((double) direction.getOffsetX() * d, (double) direction.getOffsetY() * d, (double) direction.getOffsetZ() * d);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(itemFrameEntity.getPitch()));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F - itemFrameEntity.getYaw()));
-        boolean bl = itemFrameEntity.isInvisible();
-        ItemStack itemStack = itemFrameEntity.getHeldItemStack();
+        Vec3d offset = this.getPositionOffset(state);
+        matrices.translate(-offset.x, -offset.y, -offset.z);
+        matrices.translate(
+                state.facing.getOffsetX() * 0.46875,
+                state.facing.getOffsetY() * 0.46875,
+                state.facing.getOffsetZ() * 0.46875
+        );
 
-        int rotation = itemFrameEntity.getRotation();
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) rotation * 360.0F / 8.0F));
+        if (state.facing.getAxis().isHorizontal()) {
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(
+                    180.0F - state.facing.getPositiveHorizontalDegrees()));
+        } else {
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(
+                    -90.0F * state.facing.getDirection().offset()));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F));
+        }
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(state.rotation * 360.0F / 8.0F));
 
-        if (!bl) {
-            BakedModelManager bakedModelManager = this.blockRenderManager.getModels().getModelManager();
+        if (!state.invisible) {
             matrices.push();
-            matrices.translate(-0.5F, -0.5F, -0.5F);
-            this.blockRenderManager
-                    .getModelRenderer()
-                    .render(
-                            matrices.peek(),
-                            vertexConsumerProvider.getBuffer(TexturedRenderLayers.getEntityCutout()),
-                            null,
-                            bakedModelManager.getModel(MODEL),
-                            1.0F,
-                            1.0F,
-                            1.0F,
-                            i,
-                            OverlayTexture.DEFAULT_UV
-                    );
+            state.rackRenderState.render(
+                    matrices, queue, state.light, OverlayTexture.DEFAULT_UV, state.outlineColor);
             matrices.pop();
         }
 
-        if (!itemStack.isEmpty()) {
-            float zRot = 135f;
-            float scale = .85f;
-            if (itemStack.isIn(ArsenalTags.BIG_WEAPONS)) {
-                scale = 1.6f;
-            }
-            if (itemStack.isIn(ArsenalTags.RANGED_WEAPONS)) {
-                zRot = 45f;
-            }
-            if (itemStack.isIn(ArsenalTags.SHIELDS)) {
-                scale = 1.8f;
-                zRot = 0f;
-            }
-            if (itemStack.isIn(ArsenalTags.TRIDENTS)) {
-                zRot = -45f;
-            }
-
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(zRot));
-
-            float offset = MathHelper.hashCode(itemFrameEntity.getBlockX(), itemFrameEntity.getBlockY(), itemFrameEntity.getBlockZ()) * 0.00000000000000001f; // offset to avoid z fighting
-            if (bl) {
-                matrices.translate(0.0F + offset, 0.0F + offset, 0.4375F + offset);
-            } else {
-                matrices.translate(0.0F + offset, 0.0F + offset, 0.3f + offset);
-            }
-
-            int light = this.getLight(itemFrameEntity, LightmapTextureManager.MAX_LIGHT_COORDINATE, i);
-
-            matrices.scale(scale, scale, scale);
-
-            this.itemRenderer
-                    .renderItem(
-                            itemStack,
-                            ModelTransformationMode.FIXED,
-                            light,
-                            OverlayTexture.DEFAULT_UV,
-                            matrices,
-                            vertexConsumerProvider,
-                            itemFrameEntity.getWorld(),
-                            itemFrameEntity.getId()
-                    );
+        if (!state.heldItemRenderState.isEmpty()) {
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(state.itemRotation));
+            float depthOffset = MathHelper.hashCode(state.blockX, state.blockY, state.blockZ)
+                    * 0.00000000000000001F;
+            matrices.translate(depthOffset, depthOffset,
+                    (state.invisible ? 0.4375F : 0.3F) + depthOffset);
+            matrices.scale(state.itemScale, state.itemScale, state.itemScale);
+            state.heldItemRenderState.render(
+                    matrices, queue, state.light, OverlayTexture.DEFAULT_UV, state.outlineColor);
         }
-
         matrices.pop();
     }
 
-    private int getLight(T itemFrame, int glowLight, int regularLight) {
-        return itemFrame.getType() == EntityType.GLOW_ITEM_FRAME ? glowLight : regularLight;
+    @Override
+    public State createRenderState() {
+        return new State();
     }
 
-    public Vec3d getPositionOffset(T itemFrameEntity, float f) {
+    @Override
+    public void updateRenderState(WeaponRackEntity entity, State state, float tickDelta) {
+        super.updateRenderState(entity, state, tickDelta);
+        state.facing = entity.getHorizontalFacing();
+        state.rotation = entity.getRotation();
+        state.blockX = entity.getBlockX();
+        state.blockY = entity.getBlockY();
+        state.blockZ = entity.getBlockZ();
+
+        ItemStack rack = new ItemStack(ArsenalItems.WEAPON_RACK);
+        rack.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(
+                List.of(), List.of(), List.of("entity"), List.of()));
+        this.itemModelManager.updateForNonLivingEntity(
+                state.rackRenderState, rack, ItemDisplayContext.FIXED, entity);
+
+        ItemStack held = entity.getHeldItemStack();
+        this.itemModelManager.updateForNonLivingEntity(
+                state.heldItemRenderState, held, ItemDisplayContext.FIXED, entity);
+        state.itemRotation = 135.0F;
+        state.itemScale = 0.85F;
+        if (held.isIn(ArsenalTags.BIG_WEAPONS)) {
+            state.itemScale = 1.6F;
+        }
+        if (held.isIn(ArsenalTags.RANGED_WEAPONS)) {
+            state.itemRotation = 45.0F;
+        }
+        if (held.isIn(ArsenalTags.SHIELDS)) {
+            state.itemScale = 1.8F;
+            state.itemRotation = 0.0F;
+        }
+        if (held.isIn(ArsenalTags.TRIDENTS)) {
+            state.itemRotation = -45.0F;
+        }
+    }
+
+    @Override
+    public Vec3d getPositionOffset(State state) {
         return new Vec3d(
-                (float) itemFrameEntity.getHorizontalFacing().getOffsetX() * 0.3F,
+                state.facing.getOffsetX() * 0.3F,
                 -0.25,
-                (float) itemFrameEntity.getHorizontalFacing().getOffsetZ() * 0.3F
+                state.facing.getOffsetZ() * 0.3F
         );
     }
 
-    public Identifier getTexture(T itemFrameEntity) {
-        return SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE;
+    @Override
+    protected boolean hasLabel(WeaponRackEntity entity, double squaredDistanceToCamera) {
+        return false;
     }
 
-    protected boolean hasLabel(T itemFrameEntity) {
-        return false;
+    public static class State extends EntityRenderState {
+        final ItemRenderState rackRenderState = new ItemRenderState();
+        final ItemRenderState heldItemRenderState = new ItemRenderState();
+        Direction facing = Direction.NORTH;
+        int rotation;
+        int blockX;
+        int blockY;
+        int blockZ;
+        float itemRotation;
+        float itemScale;
     }
 }

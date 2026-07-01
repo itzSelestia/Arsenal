@@ -6,9 +6,12 @@ import dev.doctor4t.arsenal.util.WeaponSkinsSupporterData;
 import dev.upcraft.datasync.api.DataSyncAPI;
 import dev.upcraft.datasync.api.SyncToken;
 import dev.upcraft.datasync.api.util.Entitlements;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,6 +63,24 @@ public interface ArsenalCosmetics {
         String string = serializedBuilder.toString();
         WeaponSkinsSupporterData newData = new WeaponSkinsSupporterData(string);
         WEAPON_SKINS_DATA.setData(newData); // upload to server
+        applySkinModelData(itemStack, skinName);
+    }
+
+    static void updateSkinModelData(ItemStack itemStack) {
+        applySkinModelData(itemStack, getSkin(itemStack));
+    }
+
+    private static void applySkinModelData(ItemStack itemStack, String skinName) {
+        CustomModelDataComponent current = itemStack.getOrDefault(
+                DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelDataComponent.DEFAULT);
+        ArrayList<String> strings = new ArrayList<>(current.strings());
+        if (strings.isEmpty()) {
+            strings.add(skinName);
+        } else {
+            strings.set(0, skinName);
+        }
+        itemStack.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(
+                current.floats(), current.flags(), strings, current.colors()));
     }
 
     static boolean isSupporter(UUID uuid) {

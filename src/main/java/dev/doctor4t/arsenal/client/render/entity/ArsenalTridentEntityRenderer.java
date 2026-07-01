@@ -1,63 +1,53 @@
 package dev.doctor4t.arsenal.client.render.entity;
 
-import dev.doctor4t.arsenal.client.render.item.TridentDynamicItemRenderer;
+import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.render.entity.state.ProjectileEntityRenderState;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.projectile.TridentEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
-public class ArsenalTridentEntityRenderer extends EntityRenderer<TridentEntity> {
-    private final ItemRenderer itemRenderer;
-    private final BakedModelManager bakedModelManager;
-    private final ItemStack tridentStack = new ItemStack(Items.TRIDENT); // TODO: Replace with a synced stack so skins work
+public class ArsenalTridentEntityRenderer extends EntityRenderer<TridentEntity, ArsenalTridentEntityRenderer.State> {
+    private final ItemModelManager itemModelManager;
 
-    public ArsenalTridentEntityRenderer(EntityRendererFactory.Context ctx) {
-        super(ctx);
-        this.itemRenderer = ctx.getItemRenderer();
-        this.bakedModelManager = ctx.getModelManager();
+    public ArsenalTridentEntityRenderer(EntityRendererFactory.Context context) {
+        super(context);
+        this.itemModelManager = context.getItemModelManager();
     }
 
     @Override
-    public void render(TridentEntity tridentEntity, float yaw, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
-        float yawAngle = MathHelper.lerp(tickDelta, tridentEntity.prevYaw, tridentEntity.getYaw());
-        float pitchAngle = MathHelper.lerp(tickDelta, tridentEntity.prevPitch, tridentEntity.getPitch());
-
+    public void render(State state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraState) {
         matrices.push();
-
-        float scale = 1.6f;
-        matrices.scale(scale, scale, scale);
-
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yawAngle + 90));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-pitchAngle + 45));
-        matrices.translate(.3, -.3, 0);
-
-        BakedModel model = this.bakedModelManager.getModel(TridentDynamicItemRenderer.DEFAULT_MODEL_IDENTIFIER.getRight());
-        this.itemRenderer.renderItem(tridentStack, ModelTransformationMode.FIXED, false, matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV, model);
-
+        matrices.scale(1.6F, 1.6F, 1.6F);
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(state.yaw + 90.0F));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-state.pitch + 45.0F));
+        matrices.translate(0.3, -0.3, 0.0);
+        state.itemRenderState.render(matrices, queue, state.light, OverlayTexture.DEFAULT_UV, state.outlineColor);
         matrices.pop();
-    }
-
-    private void vertex(Vec3d vec, VertexConsumer vertexConsumer, float u, float v, Matrix4f modelMatrix, Matrix3f normal, int light) {
-        vertexConsumer.vertex(modelMatrix, (float) vec.x, (float) vec.y, (float) vec.z).color(255, 255, 255, 255).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
+        super.render(state, matrices, queue, cameraState);
     }
 
     @Override
-    public Identifier getTexture(TridentEntity entity) {
-        return null;
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void updateRenderState(TridentEntity entity, State state, float tickDelta) {
+        super.updateRenderState(entity, state, tickDelta);
+        state.yaw = entity.getLerpedYaw(tickDelta);
+        state.pitch = entity.getLerpedPitch(tickDelta);
+        this.itemModelManager.updateForNonLivingEntity(
+                state.itemRenderState, entity.getItemStack(), ItemDisplayContext.FIXED, entity);
+    }
+
+    public static class State extends ProjectileEntityRenderState {
+        final ItemRenderState itemRenderState = new ItemRenderState();
     }
 }

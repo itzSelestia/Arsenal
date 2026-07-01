@@ -1,55 +1,37 @@
 package dev.doctor4t.arsenal.client.particle;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleFactory;
+import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.DefaultParticleType;
+import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.math.random.Random;
 
-public class BloodBubbleParticle extends SpriteBillboardParticle {
-    private final SpriteProvider spriteProvider;
+public class BloodBubbleParticle extends BillboardParticle {
+    private final SpriteProvider sprites;
 
-    public BloodBubbleParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-        super(world, x, y, z, velocityX, velocityY, velocityZ);
-        this.spriteProvider = spriteProvider;
-        this.setSpriteForAge(spriteProvider);
-        this.scale *= 0.25f + this.random.nextFloat() * 0.50f;
+    public BloodBubbleParticle(ClientWorld world, double x, double y, double z, double vx, double vy, double vz, SpriteProvider sprites) {
+        super(world, x, y, z, vx, vy, vz, sprites.getFirst());
+        this.sprites = sprites;
+        this.updateSprite(sprites);
+        this.scale *= 0.25f + this.random.nextFloat() * 0.5f;
     }
 
-    @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_LIT;
-    }
+    @Override protected RenderType getRenderType() { return RenderType.PARTICLE_ATLAS_OPAQUE; }
 
-    @Override
-    public void tick() {
-        this.setSpriteForAge(this.spriteProvider);
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
-        if (this.age++ >= this.maxAge) {
-            this.markDead();
-            return;
-        }
+    @Override public void tick() {
+        this.updateSprite(this.sprites);
+        this.lastX = this.x; this.lastY = this.y; this.lastZ = this.z;
+        if (this.age++ >= this.maxAge) { this.markDead(); return; }
         this.velocityY = 0;
         this.move(this.velocityX, this.velocityY, this.velocityZ);
-        if (this.ascending && this.y == this.prevPosY) {
-            this.velocityX *= 1.1;
-            this.velocityZ *= 1.1;
-        }
+        if (this.ascending && this.y == this.lastY) { this.velocityX *= 1.1; this.velocityZ *= 1.1; }
     }
 
-    @Environment(EnvType.CLIENT)
-    public static class Factory implements ParticleFactory<DefaultParticleType> {
-        private final SpriteProvider spriteProvider;
-
-        public Factory(SpriteProvider spriteProvider) {
-            this.spriteProvider = spriteProvider;
-        }
-
-        @Override
-        public Particle createParticle(DefaultParticleType defaultParticleType, ClientWorld clientWorld, double d, double e, double f, double g, double h, double i) {
-            return new BloodBubbleParticle(clientWorld, d, e, f, g, h, i, this.spriteProvider);
+    public record Factory(SpriteProvider sprites) implements ParticleFactory<SimpleParticleType> {
+        @Override public Particle createParticle(SimpleParticleType type, ClientWorld world, double x, double y, double z, double vx, double vy, double vz, Random random) {
+            return new BloodBubbleParticle(world, x, y, z, vx, vy, vz, sprites);
         }
     }
 }

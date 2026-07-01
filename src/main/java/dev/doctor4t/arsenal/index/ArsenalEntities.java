@@ -11,6 +11,8 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 
 import java.util.LinkedHashMap;
@@ -19,12 +21,15 @@ import java.util.Map;
 public interface ArsenalEntities {
     Map<EntityType<? extends Entity>, Identifier> ENTITIES = new LinkedHashMap<>();
 
-    EntityType<BloodScytheEntity> BLOOD_SCYTHE = createEntity("blood_scythe", FabricEntityTypeBuilder.<BloodScytheEntity>create(SpawnGroup.MISC, BloodScytheEntity::new).disableSaving().dimensions(EntityDimensions.changing(5.0f, 0.2f)).build());
-    EntityType<AnchorbladeEntity> ANCHORBLADE = createEntity("anchorblade", FabricEntityTypeBuilder.<AnchorbladeEntity>create(SpawnGroup.MISC, AnchorbladeEntity::new).disableSaving().dimensions(EntityDimensions.fixed(1.2f, 1.2f)).trackRangeChunks(128).build());
-    EntityType<WeaponRackEntity> WEAPON_RACK = createEntity("weapon_rack", FabricEntityTypeBuilder.<WeaponRackEntity>create(SpawnGroup.MISC, WeaponRackEntity::new).dimensions(EntityDimensions.fixed(0.4F, 0.4F)).trackRangeChunks(10).trackedUpdateRate(Integer.MAX_VALUE).build());
+    EntityType<BloodScytheEntity> BLOOD_SCYTHE = createEntity("blood_scythe", FabricEntityTypeBuilder.<BloodScytheEntity>create(SpawnGroup.MISC, BloodScytheEntity::new).disableSaving().dimensions(EntityDimensions.changing(5.0f, 0.2f)));
+    EntityType<AnchorbladeEntity> ANCHORBLADE = createEntity("anchorblade", FabricEntityTypeBuilder.<AnchorbladeEntity>create(SpawnGroup.MISC, AnchorbladeEntity::new).disableSaving().dimensions(EntityDimensions.fixed(1.2f, 1.2f)).trackRangeChunks(128));
+    EntityType<WeaponRackEntity> WEAPON_RACK = createEntity("weapon_rack", FabricEntityTypeBuilder.<WeaponRackEntity>create(SpawnGroup.MISC, WeaponRackEntity::new).dimensions(EntityDimensions.fixed(0.4F, 0.4F)).trackRangeChunks(10).trackedUpdateRate(Integer.MAX_VALUE));
 
-    private static <T extends EntityType<? extends Entity>> T createEntity(String name, T entity) {
-        ENTITIES.put(entity, new Identifier(Arsenal.MOD_ID, name));
+    private static <T extends Entity> EntityType<T> createEntity(String name, FabricEntityTypeBuilder<T> builder) {
+        Identifier id = Arsenal.id(name);
+        RegistryKey<EntityType<?>> key = RegistryKey.of(RegistryKeys.ENTITY_TYPE, id);
+        EntityType<T> entity = builder.build(key);
+        ENTITIES.put(entity, id);
         return entity;
     }
 

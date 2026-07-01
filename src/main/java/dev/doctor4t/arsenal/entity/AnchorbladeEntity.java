@@ -2,6 +2,7 @@ package dev.doctor4t.arsenal.entity;
 
 import dev.doctor4t.arsenal.index.*;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -10,10 +11,12 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -30,14 +33,14 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
     }
 
     public AnchorbladeEntity(World world, LivingEntity owner, ItemStack stack) {
-        super(ArsenalEntities.ANCHORBLADE, owner, world);
+        super(ArsenalEntities.ANCHORBLADE, owner, world, stack.copyWithCount(1), stack);
         this.setItem(stack.copy());
         this.setNoGravity(true);
-        this.setReeling(EnchantmentHelper.getLevel(ArsenalEnchantments.REELING, stack) > 0);
+        this.setReeling(ArsenalEnchantments.hasReeling(stack));
     }
 
     public void setItem(ItemStack stack) {
-        if (!stack.isOf(Items.ENDER_EYE) || stack.hasNbt()) {
+        if (!stack.isOf(Items.ENDER_EYE) || stack.contains(DataComponentTypes.CUSTOM_DATA)) {
             this.getDataTracker().set(ITEM, stack.copyWithCount(1));
         }
     }
@@ -52,10 +55,10 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
     }
 
     @Override
-    protected void initDataTracker() {
-        super.initDataTracker();
-        this.getDataTracker().startTracking(ANCHOR_FLAGS, (byte) 0);
-        this.getDataTracker().startTracking(ITEM, ItemStack.EMPTY);
+    protected void initDataTracker(DataTracker.Builder builder) {
+        super.initDataTracker(builder);
+        builder.add(ANCHOR_FLAGS, (byte) 0);
+        builder.add(ITEM, ItemStack.EMPTY);
     }
 
     @Override
@@ -63,27 +66,27 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
         Entity owner = this.getOwner();
         double d = 2;
 
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (owner == null || !owner.isAlive()) {
                 this.discard();
                 return;
             }
             if (this.hasDealtDamage() || this.isNoClip()) {
                 this.setNoClip(true);
-                Vec3d vec3d = owner.getEyePos().subtract(this.getPos());
-                if (this.getWorld().isClient) {
+                Vec3d vec3d = owner.getEyePos().subtract(this.getEntityPos());
+                if (this.getEntityWorld().isClient()) {
                     this.lastRenderY = this.getY();
                 }
 
                 double length = vec3d.length();
                 this.setVelocity(vec3d.normalize().multiply(Math.min(length, d * 3)));
             }
-            if (this.getPos().distanceTo(owner.getPos()) > 30) {
+            if (this.getEntityPos().distanceTo(owner.getEntityPos()) > 30) {
                 this.setDealtDamage(true);
             }
         }
 
-        if (this.inGround && !this.hasDealtDamage()) {
+        if (this.isInGround() && !this.hasDealtDamage()) {
             if (this.hasReeling()) {
                 if (this.returnTimer++ > 100) {
                     this.setDealtDamage(true);
@@ -93,19 +96,23 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
                     return;
                 }
                 float e = (float) (d / 5f);
-                Vec3d vec3d = this.getPos().subtract(owner.getEyePos());
+                Vec3d vec3d = this.getEntityPos().subtract(owner.getEyePos());
                 owner.setVelocity(owner.getVelocity().multiply(0.95).add(vec3d.normalize().multiply(e)));
                 owner.fallDistance = 0;
             } else {
                 float radius = 5f;
                 // impact
-                this.getWorld().addParticle(ArsenalParticles.SHOCKWAVE, this.getX(), this.getY(), this.getZ(), 0, 0, 0);
-                for (LivingEntity hitLivingEntity : this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(radius), LivingEntity::isAlive)) {
+                if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
+                    serverWorld.spawnParticles(ArsenalParticles.SHOCKWAVE, this.getX(), this.getY(), this.getZ(), 1, 0, 0, 0, 0);
+                } else {
+                    this.getEntityWorld().addParticleClient(ArsenalParticles.SHOCKWAVE, this.getX(), this.getY(), this.getZ(), 0, 0, 0);
+                }
+                for (LivingEntity hitLivingEntity : this.getEntityWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(radius), LivingEntity::isAlive)) {
                     float strength = this.getKnockbackForEntity(hitLivingEntity);
                     if (!(strength <= 0.0)) {
                         this.velocityDirty = true;
-                        Vec3d distance = hitLivingEntity.getPos().add(0, hitLivingEntity.getHeight() / 2f, 0).subtract(this.getPos());
-                        Vec3d footDistance = hitLivingEntity.getPos().subtract(this.getPos());
+                        Vec3d distance = hitLivingEntity.getEntityPos().add(0, hitLivingEntity.getHeight() / 2f, 0).subtract(this.getEntityPos());
+                        Vec3d footDistance = hitLivingEntity.getEntityPos().subtract(this.getEntityPos());
                         if (footDistance.y > distance.y) {
                             distance = footDistance;
                         }
@@ -140,29 +147,30 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
     protected void onEntityHit(EntityHitResult entityHitResult) {
         Entity hitEntity = entityHitResult.getEntity();
         float damage = 10F;
-        if (hitEntity instanceof LivingEntity livingEntity) {
-            damage += EnchantmentHelper.getAttackDamage(this.getTrackedItem(), livingEntity.getGroup());
-        }
         Entity owner = this.getOwner();
         this.setDealtDamage(true);
         SoundEvent soundEvent = this.getHitSound();
         hitEntity.timeUntilRegen = 0;
-        if (hitEntity.damage(this.getWorld().getDamageSources().create(ArsenalDamageTypes.ANCHOR, this, this.getOwner()), damage)) {
+        if (!(this.getEntityWorld() instanceof ServerWorld serverWorld)) {
+            return;
+        }
+        DamageSource damageSource = serverWorld.getDamageSources().create(ArsenalDamageTypes.ANCHOR, this, owner);
+        damage = EnchantmentHelper.getDamage(serverWorld, this.getTrackedItem(), hitEntity, damageSource, damage);
+        if (hitEntity.damage(serverWorld, damageSource, damage)) {
             if (hitEntity.getType() == EntityType.ENDERMAN) {
                 return;
             }
 
             if (hitEntity instanceof LivingEntity hitLivingEntity) {
                 if (owner instanceof LivingEntity) {
-                    EnchantmentHelper.onUserDamaged(hitLivingEntity, owner);
-                    EnchantmentHelper.onTargetDamaged((LivingEntity) owner, hitLivingEntity);
+                    EnchantmentHelper.onTargetDamaged(serverWorld, hitLivingEntity, damageSource, this.getTrackedItem());
                     // knockback or reel in
                     float strength = this.getKnockbackForEntity(hitLivingEntity);
                     if (!(strength <= 0.0)) {
                         this.velocityDirty = true;
-                        Vec3d dir = hitLivingEntity.getPos().subtract(owner.getPos()).normalize().multiply(strength);
+                        Vec3d dir = hitLivingEntity.getEntityPos().subtract(owner.getEntityPos()).normalize().multiply(strength);
                         if (this.hasReeling()) {
-                            dir = owner.getPos().subtract(hitLivingEntity.getPos()).multiply(strength / 10f);
+                            dir = owner.getEntityPos().subtract(hitLivingEntity.getEntityPos()).multiply(strength / 10f);
                         }
                         hitLivingEntity.addVelocity(dir.x, dir.y, dir.z);
                     }
@@ -171,7 +179,7 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
             }
 
             if (this.getOwner() instanceof PlayerEntity player && !player.isCreative()) {
-                player.getItemCooldownManager().set(ArsenalItems.ANCHORBLADE, 40);
+                player.getItemCooldownManager().set(this.getTrackedItem(), 40);
             }
         }
         this.setVelocity(this.getVelocity().multiply(-0.01, -0.1, -0.01));
@@ -179,7 +187,7 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
     }
 
     private float getKnockbackForEntity(LivingEntity hitLivingEntity) {
-        return (float) (1f * (1.0 - hitLivingEntity.getAttributeValue(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE)));
+        return (float) (1f * (1.0 - hitLivingEntity.getAttributeValue(EntityAttributes.KNOCKBACK_RESISTANCE)));
     }
 
     @Override
@@ -200,6 +208,11 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
     @Override
     protected ItemStack asItemStack() {
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    protected ItemStack getDefaultItemStack() {
+        return new ItemStack(ArsenalItems.ANCHORBLADE);
     }
 
     @Override
