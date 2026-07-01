@@ -1,5 +1,5 @@
 plugins {
-	id 'fabric-loom' version '1.8-SNAPSHOT'
+	id 'fabric-loom' version '1.17.7'
 	id "io.github.ladysnake.chenille" version "0.14.0"
 }
 
@@ -22,7 +22,7 @@ repositories {
 	// Modrinth
 	maven { url "https://api.modrinth.com/maven" }
 
-	// Mod Menu, EMI
+	// Mod Menu
 	maven { url "https://maven.terraformersmc.com/releases/" }
 
 	// CCA
@@ -66,12 +66,10 @@ dependencies {
 	modIncludeImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${project.cca_version}"
 	modIncludeImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-item:${project.cca_version}"
 	modIncludeImplementation "com.jamieswhiteshirt:reach-entity-attributes:${reach_entity_attributes_version}"
-	modIncludeImplementation "dev.upcraft.datasync:datasync-minecraft-1.20.1-fabric:0.6.1"
-	modImplementation "dev.doctor4t:ratatouille:${project.ratatouille_version}"
 
 	// Runtime mods
 	modLocalImplementation "com.terraformersmc:modmenu:${mod_menu_version}"
-	modLocalImplementation "dev.emi:trinkets:${trinkets_version}"
+	modLocalImplementation files("libs/trinkets-${trinkets_version}.jar")
 }
 
 processResources {
