@@ -1,8 +1,6 @@
 package dev.doctor4t.arsenal.item;
 
 import dev.doctor4t.arsenal.Arsenal;
-import dev.doctor4t.arsenal.cca.ArsenalComponents;
-import dev.doctor4t.arsenal.cca.WeaponOwnerComponent;
 import dev.doctor4t.arsenal.entity.AnchorbladeEntity;
 import dev.doctor4t.arsenal.index.ArsenalCosmetics;
 import dev.doctor4t.arsenal.index.ArsenalEnchantments;
@@ -12,12 +10,12 @@ import dev.doctor4t.arsenal.util.AnchorOwner;
 import dev.doctor4t.arsenal.util.SweepParticleUtil;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
@@ -42,7 +40,6 @@ import java.util.function.Consumer;
 import java.util.Locale;
 import java.util.Random;
 
-// TODO 1.21.11: restore Ratatouille hit hooks when a compatible API exists.
 public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
     public AnchorbladeItem(ToolMaterial material, int attackDamage, float attackSpeed, Settings settings) {
         super(settings.pickaxe(material, attackDamage, attackSpeed));
@@ -52,26 +49,20 @@ public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
     public ActionResult useOnBlock(ItemUsageContext context) {
         BlockState blockStateClicked = context.getWorld().getBlockState(context.getBlockPos());
         PlayerEntity user = context.getPlayer();
-        if (user != null && user.isSneaking() && (blockStateClicked.isIn(BlockTags.ANVIL) || blockStateClicked.isOf(Blocks.SMITHING_TABLE)) && context.getWorld().isClient()) {
-            if (ArsenalCosmetics.isSupporter(user.getUuid())) {
-                WeaponOwnerComponent weaponOwnerComponent = ArsenalComponents.WEAPON_OWNER_COMPONENT.get(user.getStackInHand(context.getHand()));
+        if (user != null && user.isSneaking() && (blockStateClicked.isIn(BlockTags.ANVIL) || blockStateClicked.isOf(Blocks.SMITHING_TABLE))) {
+            if (!context.getWorld().isClient()) {
                 Skin currentSkin = Skin.fromString(ArsenalCosmetics.getSkin(context.getStack()));
 
                 if (currentSkin == null) {
                     currentSkin = Skin.DEFAULT;
                 }
 
-                ArsenalCosmetics.setSkin(weaponOwnerComponent.getOwner(), context.getStack(), Skin.getNext(currentSkin).getName());
-                context.getPlayer().playSound(SoundEvents.BLOCK_SMITHING_TABLE_USE, 0.5f, 1.0f);
-
-                return ActionResult.SUCCESS;
-            } else {
-                if (context.getWorld().isClient()) {
-                    user.sendMessage(Text.translatable("tooltip.supporter_only").styled(style -> style.withColor(0xCC0000)), false);
-                    context.getPlayer().playSound(SoundEvents.ITEM_SHIELD_BREAK.value(), 0.5f, 1.0f);
-                }
-                return ActionResult.FAIL;
+                ArsenalCosmetics.setSkin(context.getStack(), Skin.getNext(currentSkin).getName());
+                context.getWorld().playSound(null, user.getX(), user.getY(), user.getZ(),
+                        SoundEvents.BLOCK_SMITHING_TABLE_USE, SoundCategory.PLAYERS, 0.5f, 1.0f);
             }
+
+            return ActionResult.SUCCESS;
         }
 
         return super.useOnBlock(context);
@@ -128,10 +119,19 @@ public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
         super.appendTooltip(stack, context, display, tooltip, type);
     }
 
-    public void spawnHitParticles(PlayerEntity player) {
+    @Override
+    public void postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        super.postHit(stack, target, attacker);
+        if (attacker instanceof PlayerEntity player) {
+            this.spawnHitParticles(player, stack);
+            this.playHitSound(player);
+        }
+    }
+
+    public void spawnHitParticles(PlayerEntity player, ItemStack stack) {
         if (player.getEntityWorld() instanceof ServerWorld serverWorld) {
             Skin skin = Skin.DEFAULT;
-            Skin toSkin = Skin.fromString(ArsenalCosmetics.getSkin(player.getMainHandStack()));
+            Skin toSkin = Skin.fromString(ArsenalCosmetics.getSkin(stack));
             if (toSkin != null) {
                 skin = toSkin;
             }
@@ -142,7 +142,11 @@ public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
     }
 
     public void playHitSound(PlayerEntity player) {
-        player.playSound(ArsenalSounds.ITEM_ANCHORBLADE_HIT, 1.0F, (float) (1.0F + player.getRandom().nextGaussian() / 10f));
+        if (player.getEntityWorld() instanceof ServerWorld serverWorld) {
+            serverWorld.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ArsenalSounds.ITEM_ANCHORBLADE_HIT, SoundCategory.PLAYERS, 1.0F,
+                    (float) (1.0F + player.getRandom().nextGaussian() / 10f));
+        }
     }
 
     @Override
@@ -154,9 +158,7 @@ public class AnchorbladeItem extends Item implements ArsenalWeaponItem {
     public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, net.minecraft.entity.EquipmentSlot slot) {
         super.inventoryTick(stack, world, entity, slot);
 
-        if (entity instanceof PlayerEntity player) {
-            WeaponOwnerComponent weaponOwnerComponent = ArsenalComponents.WEAPON_OWNER_COMPONENT.get(stack);
-            weaponOwnerComponent.setOwner(player.getUuid());
+        if (entity instanceof PlayerEntity) {
             ArsenalCosmetics.updateSkinModelData(stack);
         }
     }

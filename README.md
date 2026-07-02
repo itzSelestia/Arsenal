@@ -2,7 +2,6 @@
   <h1>Arsenal</h1>
   
   <a href="https://modrinth.com/user/ContentSMP"><img src="https://raw.githubusercontent.com/ContentSMP/Badges/refs/heads/main/csmp/cozy_vector.svg"></a>
-  <a href="https://modrinth.com/mod/ratatouille"><img src="https://raw.githubusercontent.com/ContentSMP/Badges/refs/heads/main/ratatouille/cozy_vector.svg"></a>
   <a href="https://discord.gg/rattiestgang"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/refs/heads/v3/assets/cozy/social/discord-plural_vector.svg"></a>
   <a href="https://ko-fi.com/doctor4t"><img src="https://raw.githubusercontent.com/intergrav/devins-badges/refs/heads/v3/assets/cozy/donate/kofi-singular_vector.svg"></a>
 
@@ -48,14 +47,9 @@
 - Fire charges can be thrown directly by using them
 - Drowned with tridents are guaranteed to drop them, as well as with full durability
 
-### Supporter Bonuses
-For Ko-Fi and YouTube members, you get weapon cosmetics:
-- Your selected cosmetics are visible to other players.
-- Can be changed by sneak-right-clicking an Arsenal weapon on either an anvil or smithing table
-- Cosmetics are set per item stack name, not individual item stack, meaning they are synchronized across worlds.
-    - For example, if you have a Scythe named "Bingle" with a Guilded skin, any Scythe named "Bingle" you pick up or display in any world will have the Guilded skin (and change if you select another skin for it).
-    - This also means that if you change the skin of a weapon with no name, you will be changing the default skin you are seen with for that weapon, meaning you will not have to visit an anvil / smithing table to get that skin the moment you pick up any unnamed weapon of that type.
-    - As a result, if you give a skinned weapon to a non-supporter, the cosmetics will not show for them, but will show for you the moment you get it back.
+### Weapon Cosmetics
+- Every player can change an Arsenal weapon's skin by sneak-right-clicking it on an anvil or smithing table.
+- The selected cosmetic is stored on the item stack and is visible to other players.
 - Each weapon skin comes with its own custom colored hits (as well as chain for the Anchorblades)
 
 ### Compatibility

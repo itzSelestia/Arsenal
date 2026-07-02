@@ -72,6 +72,12 @@ public class ArsenalTagGen {
                     .add(Items.BOW)
                     .add(Items.CROSSBOW)
             ;
+
+            this.valueLookupBuilder(ItemTags.HOES)
+                    .add(ArsenalItems.SCYTHE);
+
+            this.valueLookupBuilder(ItemTags.PICKAXES)
+                    .add(ArsenalItems.ANCHORBLADE);
         }
     }
 }

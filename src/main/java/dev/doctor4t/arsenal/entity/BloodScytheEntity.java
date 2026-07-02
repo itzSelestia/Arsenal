@@ -11,6 +11,7 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.world.World;
@@ -68,9 +69,13 @@ public class BloodScytheEntity extends PersistentProjectileEntity {
         if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
             for (LivingEntity livingEntity : serverWorld.getEntitiesByClass(LivingEntity.class, this.getBoundingBox(), livingEntity -> this.getOwner() != livingEntity)) {
                 if (!hitEntities.contains(livingEntity)) {
-                    livingEntity.damage(serverWorld, serverWorld.getDamageSources().create(ArsenalDamageTypes.BLOOD_SCYTHE, this, this.getOwner()), 12.0f);
+                    boolean damaged = livingEntity.damage(serverWorld, serverWorld.getDamageSources().create(ArsenalDamageTypes.BLOOD_SCYTHE, this, this.getOwner()), 12.0f);
                     for (StatusEffectInstance effect : this.effects) {
                         livingEntity.addStatusEffect(effect);
+                    }
+                    if (damaged) {
+                        serverWorld.playSound(null, this.getX(), this.getY(), this.getZ(),
+                                this.getHitSound(), SoundCategory.PLAYERS, 1.0F, 1.0F);
                     }
                     hitEntities.add(livingEntity);
                 }

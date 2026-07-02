@@ -37,14 +37,15 @@
 	"accessWidener" : "arsenal.accesswidener",
 	"custom": {
 		"cardinal-components": [
-			"arsenal:back_weapon",
-			"arsenal:weapon_skin"
+			"arsenal:back_weapon"
 		]
 	},
 	"depends": {
 		"fabricloader": ">=0.19.3",
 		"minecraft": "~1.21.11",
 		"java": ">=21",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"cardinal-components-base": ">=7.3.1",
+		"cardinal-components-entity": ">=7.3.1"
 	}
 }

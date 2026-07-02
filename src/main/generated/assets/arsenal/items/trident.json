@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "arsenal:item/trident_inventory"
+        },
+        "when": [
+          "gui",
+          "ground",
+          "on_shelf"
+        ]
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "arsenal:item/trident_in_hand"
+    },
+    "property": "minecraft:display_context"
+  }
+}

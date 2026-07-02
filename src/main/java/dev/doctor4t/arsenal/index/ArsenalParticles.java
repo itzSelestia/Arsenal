@@ -5,7 +5,7 @@ import dev.doctor4t.arsenal.client.particle.type.SweepParticleType;
 import dev.doctor4t.arsenal.client.particle.BloodBubbleParticle;
 import dev.doctor4t.arsenal.client.particle.BloodBubbleSplatterParticle;
 import dev.doctor4t.arsenal.client.particle.ShockwaveParticle;
-import dev.doctor4t.arsenal.client.particle.SweepAttackParticle;
+import dev.doctor4t.arsenal.client.particle.ScytheAttackParticle;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.particle.ParticleType;
@@ -37,8 +37,8 @@ public interface ArsenalParticles {
 
     static void registerFactories() {
         ParticleFactoryRegistry registry = ParticleFactoryRegistry.getInstance();
-        registry.register(SWEEP_PARTICLE, SweepAttackParticle.Factory::new);
-        registry.register(SWEEP_SHADOW_PARTICLE, SweepAttackParticle.Factory::new);
+        registry.register(SWEEP_PARTICLE, ScytheAttackParticle.Factory::new);
+        registry.register(SWEEP_SHADOW_PARTICLE, ScytheAttackParticle.Factory::new);
         registry.register(BLOOD_BUBBLE, BloodBubbleParticle.Factory::new);
         registry.register(BLOOD_BUBBLE_SPLATTER, BloodBubbleSplatterParticle.Factory::new);
         registry.register(SHOCKWAVE, ShockwaveParticle.Factory::new);

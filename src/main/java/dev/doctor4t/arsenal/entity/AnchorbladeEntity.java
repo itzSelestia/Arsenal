@@ -104,8 +104,6 @@ public class AnchorbladeEntity extends PersistentProjectileEntity {
                 // impact
                 if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
                     serverWorld.spawnParticles(ArsenalParticles.SHOCKWAVE, this.getX(), this.getY(), this.getZ(), 1, 0, 0, 0, 0);
-                } else {
-                    this.getEntityWorld().addParticleClient(ArsenalParticles.SHOCKWAVE, this.getX(), this.getY(), this.getZ(), 0, 0, 0);
                 }
                 for (LivingEntity hitLivingEntity : this.getEntityWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(radius), LivingEntity::isAlive)) {
                     float strength = this.getKnockbackForEntity(hitLivingEntity);

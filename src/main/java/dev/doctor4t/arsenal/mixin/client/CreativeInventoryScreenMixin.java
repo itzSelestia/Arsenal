@@ -2,6 +2,7 @@ package dev.doctor4t.arsenal.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.doctor4t.arsenal.Arsenal;
 import dev.doctor4t.arsenal.mixin.accessors.CreativeSlotAccessor;
 import dev.doctor4t.arsenal.util.BackSlot;
 import net.minecraft.client.gui.DrawContext;
@@ -15,14 +16,19 @@ import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
 import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CreativeInventoryScreen.class)
 public abstract class CreativeInventoryScreenMixin extends HandledScreen<CreativeInventoryScreen.CreativeScreenHandler> {
+    @Unique
+    private static final Identifier ARSENAL$SLOT_TEXTURE = Arsenal.id("textures/item/weapon_slot.png");
+
     @Shadow
     private static ItemGroup selectedTab;
 
@@ -47,12 +53,13 @@ public abstract class CreativeInventoryScreenMixin extends HandledScreen<Creativ
             int i = this.x + 126;
             int j = this.y + 19;
             context.drawTexture(RenderPipelines.GUI_TEXTURED, HandledScreen.BACKGROUND_TEXTURE, i, j, 76, 61, 18, 18, 256, 256);
-//			if (this.inventory.arsenal$getWeapon().isEmpty()) {					fixme: I don't know why, I don't want to know why, the texture won't render in the slot
-//				RenderSystem.setShader(GameRenderer::getPositionTexShader);
-//				RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-//				RenderSystem.setShaderTexture(0, SLOT_TEXTURE);
-//				this.drawTexture(matrices, i + 1, j + 1, 0, 0, 16, 16);
-//			}
+            this.handler.slots.stream()
+                    .filter(slot -> slot instanceof CreativeInventoryScreen.CreativeSlot)
+                    .filter(slot -> ((CreativeSlotAccessor) slot).getSlot() instanceof BackSlot)
+                    .findFirst()
+                    .filter(slot -> !slot.hasStack())
+                    .ifPresent(slot -> context.drawTexture(RenderPipelines.GUI_TEXTURED, ARSENAL$SLOT_TEXTURE,
+                            i + 1, j + 1, 0, 0, 16, 16, 16, 16));
         }
     }
 }

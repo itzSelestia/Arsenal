@@ -1,0 +1,121 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:select",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_clown_inventory"
+              },
+              "when": "clown"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_carrion_inventory"
+              },
+              "when": "carrion"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_gilded_inventory"
+              },
+              "when": "gilded"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_roze_inventory"
+              },
+              "when": "roze"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_folly_inventory"
+              },
+              "when": "folly"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/scythe_scissors_inventory"
+              },
+              "when": "scissors"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_inventory"
+          },
+          "index": 0,
+          "property": "minecraft:custom_model_data"
+        },
+        "when": [
+          "gui",
+          "ground",
+          "on_shelf"
+        ]
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:select",
+      "cases": [
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_clown_in_hand"
+          },
+          "when": "clown"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_carrion_in_hand"
+          },
+          "when": "carrion"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_gilded_in_hand"
+          },
+          "when": "gilded"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_roze_in_hand"
+          },
+          "when": "roze"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_folly_in_hand"
+          },
+          "when": "folly"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/scythe_scissors_in_hand"
+          },
+          "when": "scissors"
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "arsenal:item/scythe_in_hand"
+      },
+      "index": 0,
+      "property": "minecraft:custom_model_data"
+    },
+    "property": "minecraft:display_context"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:select",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/anchorblade_luxintrus_inventory"
+              },
+              "when": "luxintrus"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/anchorblade_carrion_inventory"
+              },
+              "when": "carrion"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/anchorblade_gilded_inventory"
+              },
+              "when": "gilded"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/anchorblade_winsweep_inventory"
+              },
+              "when": "winsweep"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arsenal:item/anchorblade_ambessa_inventory"
+              },
+              "when": "ambessa"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_inventory"
+          },
+          "index": 0,
+          "property": "minecraft:custom_model_data"
+        },
+        "when": [
+          "gui",
+          "ground",
+          "on_shelf"
+        ]
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:select",
+      "cases": [
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_luxintrus_in_hand"
+          },
+          "when": "luxintrus"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_carrion_in_hand"
+          },
+          "when": "carrion"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_gilded_in_hand"
+          },
+          "when": "gilded"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_winsweep_in_hand"
+          },
+          "when": "winsweep"
+        },
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "arsenal:item/anchorblade_ambessa_in_hand"
+          },
+          "when": "ambessa"
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "arsenal:item/anchorblade_in_hand"
+      },
+      "index": 0,
+      "property": "minecraft:custom_model_data"
+    },
+    "property": "minecraft:display_context"
+  }
+}
